@@ -659,6 +659,67 @@
             overflow: hidden;
         }
 
+        /* Full-screen gestures: slide between photos and pinch to zoom */
+        .image-lightbox {
+            overflow: hidden;
+            touch-action: none; /* we handle pinch and swipe ourselves */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .lightbox-stage {
+            overflow: visible; /* a zoomed photo can fill the screen */
+        }
+
+        .image-lightbox img.is-gesturing {
+            transition: none;
+        }
+
+        .lightbox-close {
+            z-index: 3;
+        }
+
+        .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 3;
+            width: 42px;
+            height: 42px;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+            color: #654f6d;
+            font: 400 28px/1 Arial, sans-serif;
+            cursor: pointer;
+            box-shadow: 0 5px 18px rgba(54, 35, 65, 0.16);
+        }
+
+        /* Hide arrows while zoomed so they don't block your fingers */
+        .image-lightbox.zoomed .lightbox-nav {
+            display: none;
+        }
+
+        .lightbox-prev {
+            left: 12px;
+        }
+
+        .lightbox-next {
+            right: 12px;
+        }
+
+        .lightbox-counter {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            z-index: 3;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.94);
+            color: #654f6d;
+            font: 500 12px 'Poppins', sans-serif;
+        }
+
         @media (max-width: 600px) {
             .image-lightbox {
                 padding: 52px 14px 20px;
@@ -693,13 +754,110 @@
                 height: 40px;
             }
         }
+
+        /* =====================================
+           FLOATING MUSIC BUTTON
+        ===================================== */
+        .music-toggle {
+            position: fixed;
+            right: 16px;
+            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+            z-index: 10000; /* stays above every page and the photo viewer */
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(103, 78, 112, 0.14);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.95);
+            color: #654f6d;
+            box-shadow: 0 6px 20px rgba(54, 35, 65, 0.22);
+            cursor: pointer;
+        }
+
+        /* Keep the closing message clear of the button */
+        .details-content + .detail-item {
+            padding: 0 48px;
+        }
+
+        .music-toggle svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* Muted: show the crossed-out note. Playing: show the note. */
+        .music-toggle .icon-on,
+        .music-toggle.playing .icon-off {
+            display: none;
+        }
+
+        .music-toggle.playing .icon-on {
+            display: block;
+        }
+
+        /* =====================================
+           OPENING COVER (the tap starts the music)
+        ===================================== */
+        .cover {
+            position: fixed;
+            inset: 0;
+            z-index: 10001;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            padding: 30px 20px;
+            border: 0;
+            background: linear-gradient(135deg, #F2E9FA 0%, #D4BBE8 55%, #EBDCF7 100%);
+            color: #3A2449;
+            text-align: center;
+            cursor: pointer;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+        .cover-title {
+            font-family: 'Great Vibes', script;
+            font-size: clamp(3.5rem, 8vw, 7rem);
+            line-height: 1;
+        }
+
+        .cover-button {
+            padding: 14px 34px;
+            border-radius: 40px;
+            background: #654f6d;
+            color: #fff;
+            font: 500 13px 'Poppins', sans-serif;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .cover.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* Hold the text animation until the invitation is opened */
+        body.cover-open .page.active .reveal {
+            opacity: 0;
+            transform: translateY(70px);
+        }
     </style>
 
 </head>
 
 
-<body>
+<body class="cover-open">
 
+
+    <!-- OPENING COVER -->
+    <button class="cover" id="cover" type="button">
+        <span class="eyebrow">You're Invited To</span>
+        <span class="cover-title">Bria's<br />1st Birthday &amp;<br />Christening</span>
+        <span class="cover-button">Tap to open</span>
+    </button>
 
     <div class="invitation" id="invitation">
 
@@ -1033,6 +1191,10 @@
         aria-label="Image viewer">
         <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close image viewer">&times;</button>
 
+        <span class="lightbox-counter" id="lightboxCounter"></span>
+        <button class="lightbox-nav lightbox-prev" id="lightboxPrev" type="button" aria-label="Previous photo">&#8249;</button>
+        <button class="lightbox-nav lightbox-next" id="lightboxNext" type="button" aria-label="Next photo">&#8250;</button>
+
         <div class="lightbox-stage" id="lightboxStage">
             <img id="lightboxImage" src="" alt="Full-size view">
         </div>
@@ -1045,6 +1207,23 @@
                 style="font-size:17px;">↺</button>
         </div>
     </div>
+
+    <!-- FLOATING MUSIC BUTTON -->
+    <button class="music-toggle" id="musicToggle" type="button" aria-label="Play music" title="Play music">
+        <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+        </svg>
+        <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+            <path d="M3 3l18 18" />
+        </svg>
+    </button>
 
     <script>
 
@@ -1105,15 +1284,15 @@
         const zoomResetButton = document.querySelector('#zoomReset');
         const zoomLevel = document.querySelector('#zoomLevel');
         const lightboxStage = document.querySelector('#lightboxStage');
+        const lightboxCounter = document.querySelector('#lightboxCounter');
 
         let currentZoom = 1;
         let imageX = 0;
         let imageY = 0;
-        let isDraggingImage = false;
-        let dragStartX = 0;
-        let dragStartY = 0;
-        let dragOriginX = 0;
-        let dragOriginY = 0;
+
+        // Photos shown in full screen (first set only, so no repeats).
+        const photos = Array.from(marqueeGroup.querySelectorAll('img'));
+        let photoIndex = 0;
 
         const MIN_ZOOM = 1;
         const MAX_ZOOM = 4;
@@ -1239,6 +1418,7 @@
                 `translate(${imageX}px, ${imageY}px) scale(${currentZoom})`;
 
             lightboxImage.classList.toggle('is-zoomed', currentZoom > 1);
+            imageLightbox.classList.toggle('zoomed', currentZoom > 1);
             zoomLevel.textContent = `${Math.round(currentZoom * 100)}%`;
             zoomOutButton.disabled = currentZoom <= MIN_ZOOM;
             zoomInButton.disabled = currentZoom >= MAX_ZOOM;
@@ -1248,28 +1428,73 @@
             currentZoom = 1;
             imageX = 0;
             imageY = 0;
-            isDraggingImage = false;
-            lightboxImage.classList.remove('is-dragging');
+            lightboxImage.classList.remove('is-dragging', 'is-gesturing');
             updateZoom();
         }
 
-        function changeZoom(amount) {
-            currentZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, currentZoom + amount));
+        // Keep a zoomed photo from being dragged off the screen.
+        function clampPosition() {
+            const maxX = Math.max(0, (lightboxImage.offsetWidth * currentZoom - window.innerWidth) / 2);
+            const maxY = Math.max(0, (lightboxImage.offsetHeight * currentZoom - window.innerHeight) / 2);
+            imageX = Math.min(maxX, Math.max(-maxX, imageX));
+            imageY = Math.min(maxY, Math.max(-maxY, imageY));
+        }
+
+        // Zoom while keeping the point under the fingers/cursor in place.
+        function zoomTo(zoom, pointX, pointY) {
+            const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+            const box = lightboxStage.getBoundingClientRect();
+            const x = pointX === undefined ? 0 : pointX - (box.left + box.width / 2);
+            const y = pointY === undefined ? 0 : pointY - (box.top + box.height / 2);
+            const ratio = newZoom / currentZoom;
+
+            imageX = x - (x - imageX) * ratio;
+            imageY = y - (y - imageY) * ratio;
+            currentZoom = newZoom;
 
             if (currentZoom === MIN_ZOOM) {
                 imageX = 0;
                 imageY = 0;
             }
 
+            clampPosition();
             updateZoom();
         }
+
+        function changeZoom(amount) {
+            zoomTo(currentZoom + amount);
+        }
+
+        function showPhoto(index, direction) {
+            photoIndex = (index + photos.length) % photos.length; // loops around
+            const photo = photos[photoIndex];
+
+            resetZoom();
+            lightboxImage.src = photo.currentSrc || photo.src;
+            lightboxImage.alt = photo.alt || 'Full-size image';
+            lightboxCounter.textContent = `${photoIndex + 1} / ${photos.length}`;
+
+            // Slide the new photo in from the side.
+            if (direction && !reduceMotion.matches) {
+                lightboxStage.animate(
+                    [
+                        { transform: `translateX(${direction * 60}px)`, opacity: 0 },
+                        { transform: 'translateX(0)', opacity: 1 }
+                    ],
+                    { duration: 250, easing: 'ease-out' }
+                );
+            }
+        }
+
+        const nextPhoto = () => showPhoto(photoIndex + 1, 1);
+        const previousPhoto = () => showPhoto(photoIndex - 1, -1);
 
         function openImageLightbox(image) {
             setMarqueePaused(true);
             swipeVelocity = 0;
-            resetZoom();
-            lightboxImage.src = image.currentSrc || image.src;
-            lightboxImage.alt = image.alt || 'Full-size image';
+            // Match by file, so photos in the duplicate set work too.
+            const index = photos.findIndex(p => p.getAttribute('src') === image.getAttribute('src'));
+            showPhoto(Math.max(0, index));
             imageLightbox.classList.add('open');
             imageLightbox.setAttribute('aria-hidden', 'false');
             document.body.classList.add('lightbox-open');
@@ -1281,6 +1506,7 @@
             imageLightbox.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('lightbox-open');
             lightboxImage.src = '';
+            activePointers.clear();
             resetZoom();
             // Resume the marquee from its current position.
             setMarqueePaused(false);
@@ -1291,51 +1517,132 @@
         zoomOutButton.addEventListener('click', () => changeZoom(-ZOOM_STEP));
         zoomResetButton.addEventListener('click', resetZoom);
 
-        // Mouse wheel zoom (use Ctrl + wheel on trackpads to avoid accidental zooming).
-        lightboxStage.addEventListener('wheel', (event) => {
+        document.querySelector('#lightboxPrev').addEventListener('click', previousPhoto);
+        document.querySelector('#lightboxNext').addEventListener('click', nextPhoto);
+
+        // Scroll wheel (or trackpad pinch) zoom, anywhere on the full screen.
+        imageLightbox.addEventListener('wheel', (event) => {
             if (!imageLightbox.classList.contains('open')) return;
             event.preventDefault();
-            changeZoom(event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
+            const speed = event.ctrlKey ? 0.01 : 0.002;
+            const delta = event.deltaMode === 1 ? event.deltaY * 30 : event.deltaY;
+            zoomTo(currentZoom * Math.exp(-delta * speed), event.clientX, event.clientY);
         }, { passive: false });
 
-        // Double-click / double-tap the image to toggle between 100% and 200%.
-        lightboxImage.addEventListener('dblclick', () => {
-            if (currentZoom > 1) {
-                resetZoom();
+        // Stop iPhone Safari from zooming the whole page instead of the photo.
+        ['gesturestart', 'gesturechange'].forEach(eventName => {
+            imageLightbox.addEventListener(eventName, (event) => event.preventDefault());
+        });
+
+        // One finger: slide photos (or move a zoomed photo). Two fingers: pinch zoom.
+        const activePointers = new Map();
+        let gestureStartX = 0;
+        let gestureStartY = 0;
+        let gestureStartTime = 0;
+        let gestureTarget = null;
+        let gestureMoved = false;
+        let usedTwoFingers = false;
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+
+        function pinchInfo() {
+            const [a, b] = Array.from(activePointers.values());
+            return {
+                distance: Math.hypot(a.x - b.x, a.y - b.y),
+                x: (a.x + b.x) / 2,
+                y: (a.y + b.y) / 2
+            };
+        }
+
+        imageLightbox.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || event.target.closest('button, .lightbox-toolbar')) return;
+            event.preventDefault();
+
+            if (activePointers.size === 0) {
+                gestureStartX = event.clientX;
+                gestureStartY = event.clientY;
+                gestureStartTime = event.timeStamp;
+                gestureTarget = event.target;
+                gestureMoved = false;
+                usedTwoFingers = false;
             } else {
-                currentZoom = 2;
+                usedTwoFingers = true;
+            }
+
+            activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            lightboxImage.classList.add('is-gesturing');
+        });
+
+        window.addEventListener('pointermove', (event) => {
+            const pointer = activePointers.get(event.pointerId);
+            if (!pointer) return;
+
+            const before = activePointers.size >= 2 ? pinchInfo() : null;
+            const moveX = event.clientX - pointer.x;
+            const moveY = event.clientY - pointer.y;
+            pointer.x = event.clientX;
+            pointer.y = event.clientY;
+
+            if (Math.hypot(event.clientX - gestureStartX, event.clientY - gestureStartY) > 8) {
+                gestureMoved = true;
+            }
+
+            if (before) {
+                const after = pinchInfo();
+                imageX += after.x - before.x;
+                imageY += after.y - before.y;
+                zoomTo(currentZoom * (after.distance / (before.distance || 1)), after.x, after.y);
+            } else if (currentZoom > 1) {
+                imageX += moveX;
+                imageY += moveY;
+                clampPosition();
+                lightboxImage.classList.add('is-dragging');
                 updateZoom();
+            } else if (!usedTwoFingers) {
+                // Photo follows the finger while sliding.
+                lightboxImage.style.transform = `translate(${event.clientX - gestureStartX}px, 0)`;
             }
         });
 
-        // Drag the image around while zoomed in.
-        lightboxImage.addEventListener('pointerdown', (event) => {
-            if (currentZoom <= 1) return;
-            event.preventDefault();
-            isDraggingImage = true;
-            dragStartX = event.clientX;
-            dragStartY = event.clientY;
-            dragOriginX = imageX;
-            dragOriginY = imageY;
-            lightboxImage.classList.add('is-dragging');
-            lightboxImage.setPointerCapture(event.pointerId);
-        });
+        function endGesture(event) {
+            if (!activePointers.delete(event.pointerId) || activePointers.size > 0) return;
 
-        lightboxImage.addEventListener('pointermove', (event) => {
-            if (!isDraggingImage) return;
-            imageX = dragOriginX + (event.clientX - dragStartX);
-            imageY = dragOriginY + (event.clientY - dragStartY);
-            updateZoom();
-        });
+            lightboxImage.classList.remove('is-dragging', 'is-gesturing');
 
-        function stopImageDrag() {
-            isDraggingImage = false;
-            lightboxImage.classList.remove('is-dragging');
+            const moveX = event.clientX - gestureStartX;
+            const moveY = event.clientY - gestureStartY;
+            const quickFlick = event.timeStamp - gestureStartTime < 250 && Math.abs(moveX) > 30;
+
+            if (event.type === 'pointercancel' || usedTwoFingers) {
+                updateZoom();
+            } else if (currentZoom === 1 && Math.abs(moveX) > Math.abs(moveY) &&
+                       (Math.abs(moveX) > 60 || quickFlick)) {
+                moveX < 0 ? nextPhoto() : previousPhoto();
+            } else if (!gestureMoved && gestureTarget === lightboxImage) {
+                // Double-tap / double-click toggles between 100% and 200%.
+                const isDoubleTap = event.timeStamp - lastTapTime < 300 &&
+                    Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 30;
+
+                if (isDoubleTap) {
+                    zoomTo(currentZoom > 1 ? 1 : 2, event.clientX, event.clientY);
+                    lastTapTime = 0;
+                } else {
+                    lastTapTime = event.timeStamp;
+                    lastTapX = event.clientX;
+                    lastTapY = event.clientY;
+                }
+            } else {
+                updateZoom(); // snap back
+            }
         }
 
-        lightboxImage.addEventListener('pointerup', stopImageDrag);
-        lightboxImage.addEventListener('pointercancel', stopImageDrag);
-        lightboxImage.addEventListener('lostpointercapture', stopImageDrag);
+        window.addEventListener('pointerup', endGesture);
+        window.addEventListener('pointercancel', endGesture);
+
+        window.addEventListener('resize', () => {
+            if (imageLightbox.classList.contains('open')) resetZoom();
+        });
 
         // Pause while the user presses/holds a marquee image.
         eventMarquee.addEventListener('pointerdown', (event) => {
@@ -1369,17 +1676,22 @@
 
         // Close only when the backdrop itself is clicked.
         imageLightbox.addEventListener('click', (event) => {
-            if (event.target === imageLightbox) {
+            // Don't close after a swipe or pinch that ended on the backdrop.
+            if (event.target === imageLightbox && gestureTarget === imageLightbox && !gestureMoved) {
                 closeImageLightbox();
             }
         });
 
-        // Escape closes the viewer; arrow keys and +/- provide keyboard zoom.
+        // Escape closes the viewer; arrow keys change photo, +/- zoom.
         document.addEventListener('keydown', (event) => {
             if (!imageLightbox.classList.contains('open')) return;
 
             if (event.key === 'Escape') {
                 closeImageLightbox();
+            } else if (event.key === 'ArrowRight') {
+                nextPhoto();
+            } else if (event.key === 'ArrowLeft') {
+                previousPhoto();
             } else if (event.key === '+' || event.key === '=') {
                 changeZoom(ZOOM_STEP);
             } else if (event.key === '-') {
@@ -1387,6 +1699,128 @@
             } else if (event.key === '0') {
                 resetZoom();
             }
+        });
+
+
+
+        // =====================================
+        // HAPPY BIRTHDAY BACKGROUND MUSIC
+        // =====================================
+        const musicToggle = document.querySelector('#musicToggle');
+        const MUSIC_VOLUME = 0.5; // 0 to 1 (iPhones use the phone's volume instead)
+
+        // Builds a soft music-box version of the tune, so no audio file is needed.
+        function createBirthdaySong() {
+            const C = 261.63, D = 293.66, E = 329.63, F = 349.23, G = 392.00,
+                  A = 440.00, Bb = 466.16, C2 = 523.25;
+
+            // [note, length in beats]
+            const notes = [
+                [C, .75], [C, .25], [D, 1], [C, 1], [F, 1], [E, 2],
+                [C, .75], [C, .25], [D, 1], [C, 1], [G, 1], [F, 2],
+                [C, .75], [C, .25], [C2, 1], [A, 1], [F, 1], [E, 1], [D, 1],
+                [Bb, .75], [Bb, .25], [A, 1], [F, 1], [G, 1], [F, 2]
+            ];
+
+            const rate = 22050;
+            const beat = 0.55; // seconds per beat (lower = faster)
+            const beats = notes.reduce((total, note) => total + note[1], 0);
+            const length = Math.ceil(beats * beat * rate); // 0s pause before repeating
+            const samples = new Float32Array(length);
+
+            let start = 0;
+            notes.forEach(([frequency, duration]) => {
+                const first = Math.floor(start * rate);
+                const count = Math.floor((duration * beat + 0.4) * rate);
+
+                for (let i = 0; i < count && first + i < length; i++) {
+                    const t = i / rate;
+                    const fade = Math.min(1, t / 0.01, (count - i) / (0.05 * rate));
+                    const angle = 2 * Math.PI * frequency * 2 * t; // one octave up
+                    const tone = Math.sin(angle) + 0.25 * Math.sin(2 * angle);
+                    samples[first + i] += 0.35 * fade * Math.exp(-3 * t) * tone;
+                }
+                start += duration * beat;
+            });
+
+            // Save as a WAV file held in memory.
+            const view = new DataView(new ArrayBuffer(44 + length * 2));
+            const text = (position, value) => [...value].forEach(
+                (letter, i) => view.setUint8(position + i, letter.charCodeAt(0)));
+
+            text(0, 'RIFF');
+            view.setUint32(4, 36 + length * 2, true);
+            text(8, 'WAVEfmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, rate, true);
+            view.setUint32(28, rate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            text(36, 'data');
+            view.setUint32(40, length * 2, true);
+            samples.forEach((value, i) => {
+                view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, value)) * 32767, true);
+            });
+
+            return URL.createObjectURL(new Blob([view], { type: 'audio/wav' }));
+        }
+
+        const music = new Audio(createBirthdaySong());
+        music.loop = true;
+        music.volume = MUSIC_VOLUME;
+
+        let guestMutedMusic = false;
+
+        function updateMusicButton() {
+            const playing = !music.paused;
+            const label = playing ? 'Mute music' : 'Play music';
+            musicToggle.classList.toggle('playing', playing);
+            musicToggle.setAttribute('aria-label', label);
+            musicToggle.title = label;
+        }
+
+        function playMusic() {
+            // Browsers may refuse until the guest has tapped the page.
+            music.play().catch(() => { });
+        }
+
+        music.addEventListener('play', updateMusicButton);
+        music.addEventListener('pause', updateMusicButton);
+
+        musicToggle.addEventListener('click', () => {
+            guestMutedMusic = !music.paused;
+            guestMutedMusic ? music.pause() : playMusic();
+        });
+
+        // If autoplay is blocked, start on the first tap or key press.
+        ['click', 'touchend', 'keydown'].forEach(eventName => {
+            document.addEventListener(eventName, (event) => {
+                if (guestMutedMusic || !music.paused || musicToggle.contains(event.target)) return;
+                playMusic();
+            }, true);
+        });
+
+        // Stop the music when the guest leaves the tab or locks the phone.
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                music.pause();
+            } else if (!guestMutedMusic) {
+                playMusic();
+            }
+        });
+
+        playMusic(); // try to play as soon as the site opens
+
+        // Tapping the cover opens the invitation with the music on.
+        const cover = document.querySelector('#cover');
+
+        cover.addEventListener('click', () => {
+            guestMutedMusic = false;
+            playMusic();
+            cover.classList.add('hidden');
+            document.body.classList.remove('cover-open');
         });
 
     </script>
