@@ -1797,6 +1797,8 @@
         // If autoplay is blocked, start on the first tap or key press.
         ['click', 'touchend', 'keydown'].forEach(eventName => {
             document.addEventListener(eventName, (event) => {
+                // Stay silent while the cover is showing.
+                if (document.body.classList.contains('cover-open')) return;
                 if (guestMutedMusic || !music.paused || musicToggle.contains(event.target)) return;
                 playMusic();
             }, true);
@@ -1806,12 +1808,10 @@
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 music.pause();
-            } else if (!guestMutedMusic) {
+            } else if (!guestMutedMusic && !document.body.classList.contains('cover-open')) {
                 playMusic();
             }
         });
-
-        playMusic(); // try to play as soon as the site opens
 
         // Tapping the cover opens the invitation with the music on.
         const cover = document.querySelector('#cover');
